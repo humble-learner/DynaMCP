@@ -1,0 +1,11 @@
+__pycache__
+*.pyc
+.venv
+.env
+*.egg-info
+.git
+.gitignore
+auth.db
+plans/
+*.md
+uv.lock

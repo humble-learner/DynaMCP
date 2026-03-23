@@ -1,0 +1,175 @@
+# Docker 环境数据库配置
+database:
+  host: mysql
+  port: 3306
+  user: root
+  passwd: vG2pmW9uQ
+  db: mcp
+  ssl_mode: disable
+
+sql:
+  user_tools_for_mcp: |
+    SELECT 
+      COALESCE(ut.instance_name, t.tool_name) AS instance_name,
+      ut.instance_config,
+      COALESCE(ut.instance_description, t.description) AS instance_description,
+       COALESCE(ut.instance_param_description, t.param_description) AS param_description,
+      t.code
+    FROM user_tool ut
+    INNER JOIN users u ON ut.user_id = u.user_id
+    INNER JOIN tools t ON t.tool_code = ut.tool_code
+    WHERE u.user_id = %s and ut.is_active = 1
+  user_tools: |
+    SELECT 
+      ut.id,
+      COALESCE(ut.instance_name, t.tool_name) AS instance_name,
+      ut.instance_config,
+      COALESCE(ut.instance_description, t.description) AS instance_description,
+      COALESCE(ut.instance_param_description, t.param_description) AS param_description,
+      t.category,
+      ut.is_active,
+      t.allow_custom_params,
+      json_keys(t.user_parameters) AS protected_fields
+    FROM user_tool ut
+    INNER JOIN users u ON ut.user_id = u.user_id
+    INNER JOIN tools t ON t.tool_code = ut.tool_code
+    WHERE u.user_id = %s
+
+  verify_user_tool_access: |
+    SELECT ut.id 
+                FROM user_tool ut 
+                INNER JOIN users u ON ut.user_id = u.user_id 
+                WHERE u.user_id = %s AND ut.id = %s
+
+  system_tools_sql: |
+    SELECT 
+                tool_name,
+                tool_code,
+                user_parameters,
+                allow_custom_params,
+                param_description,
+                category,
+                description 
+            FROM tools t 
+            WHERE tool_type = 'system'
+            
+  check_user: |
+    SELECT user_id, role FROM users WHERE user_id = %s
+    
+  create_user: |
+    INSERT INTO users (user_id, salt, role, is_active)
+    VALUES (%s, %s, %s, 1)
+    ON DUPLICATE KEY UPDATE user_id = user_id
+    
+  subscribe_tool: |
+    INSERT INTO user_tool (
+      user_id, 
+      tool_code, 
+      instance_name, 
+      instance_description, 
+      instance_config, 
+      is_active, 
+      instance_param_description
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+    
+  check_token: |
+    SELECT token_value FROM user_tokens WHERE user_id = %s
+
+  verify_token: |
+    SELECT user_id FROM user_tokens
+    WHERE token_value = %s AND is_revoked = 0 AND expires_at > NOW()
+    
+  insert_token: |
+    INSERT INTO user_tokens (user_id, token_value, expires_at)
+    VALUES (%s, %s, %s)
+    ON DUPLICATE KEY UPDATE token_value = VALUES(token_value), expires_at = VALUES(expires_at)
+
+  user_create_tool: |
+    INSERT INTO tools (tool_name,tool_code,tool_type,category,description,user_parameters,allow_custom_params,param_description,code,owner,is_active,is_public,created_at,updated_at) 
+    VALUES (%s, %s, %s,%s, %s, %s,%s, %s, %s,%s, %s, %s,%s, %s)
+
+  user_created_tools: |
+    select tool_name,tool_code,description from tools
+    where owner = %s 
+
+  user_created_tool: |
+    select tool_name,tool_code,category,description,user_parameters,allow_custom_params,param_description,code,is_active,is_public from tools
+    where owner = %s and tool_code = %s
+
+  # 认证相关 SQL
+  auth_register: |
+    INSERT INTO users (user_id, email, password_hash, salt, role, is_active)
+    VALUES (%s, %s, %s, %s, %s, 1)
+
+  auth_check_user_by_email: |
+    SELECT user_id, password_hash, salt, is_active, role
+    FROM users
+    WHERE email = %s
+
+  auth_check_email_exists: |
+    SELECT user_id FROM users WHERE email = %s
+
+  auth_update_login_time: |
+    UPDATE users SET last_login_at = NOW() WHERE user_id = %s
+
+  auth_update_password: |
+    UPDATE users SET password_hash = %s, salt = %s WHERE user_id = %s
+
+  # Admin SQL
+  admin_get_user_role: |
+    SELECT role FROM users WHERE user_id = %s
+
+  admin_list_users: |
+    SELECT user_id, email, role, is_active, created_at
+    FROM users
+    ORDER BY created_at DESC
+
+  admin_update_user_role: |
+    UPDATE users SET role = %s, updated_at = NOW() WHERE user_id = %s
+
+  admin_delete_user: |
+    DELETE FROM user_tool WHERE user_id = %s
+  admin_delete_user_tokens: |
+    DELETE FROM user_tokens WHERE user_id = %s
+  admin_delete_user_record: |
+    DELETE FROM users WHERE user_id = %s
+
+  admin_get_system_tool: |
+    SELECT tool_name, tool_code, category, description, user_parameters,
+           allow_custom_params, param_description, code, is_active, is_public, owner
+    FROM tools
+    WHERE tool_code = %s AND tool_type = 'system'
+
+  admin_update_system_tool: |
+    UPDATE tools SET tool_name = %s, category = %s, description = %s,
+           user_parameters = %s, allow_custom_params = %s,
+           param_description = %s, code = %s, updated_at = NOW()
+    WHERE tool_code = %s AND tool_type = 'system'
+
+  admin_delete_system_tool: |
+    DELETE FROM tools WHERE tool_code = %s AND tool_type = 'system'
+
+# API配置
+api:
+  base_url: https://api.example.com
+  timeout: 30
+  retry_count: 3
+
+# 业务规则
+business_rules:
+  max_users_per_page: 50
+  cache_ttl: 3600
+  allowed_file_types:
+    - jpg
+    - png
+    - pdf
+    - docx
+
+# 环境变量
+environments:
+  development:
+    debug: true
+    log_level: DEBUG
+  production:
+    debug: false
+    log_level: ERROR

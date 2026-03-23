@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DynaMCP</title>
+    <script src="vue.global.prod.js"></script>
+    <script src="markdown-it.min.js"></script>
+    <script src="i18n.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+        <div id="app" v-cloak>
+            <div class="header-wrapper">
+                <div class="header card">
+                <div class="header-main">
+                    <h1>{{ t('app.title') }}</h1>
+                    <p>{{ t('app.subtitle') }}</p>
+                </div>
+                <div class="auth-panel">
+                    <div v-if="!authUser" class="auth-form">
+                        <div class="auth-switch">
+                            <button :class="{ active: authMode === 'login' }" @click="authMode = 'login'">{{ t('auth.login') }}</button>
+                            <button :class="{ active: authMode === 'register' }" @click="authMode = 'register'">{{ t('auth.register') }}</button>
+                        </div>
+                        <div class="auth-fields">
+                            <input type="email" :placeholder="t('auth.email')" v-model="authForm.email">
+                            <input type="password" :placeholder="t('auth.password')" v-model="authForm.password">
+                            <button @click="handleAuthSubmit">{{ authMode === 'login' ? t('auth.login') : t('auth.register') }}</button>
+                        </div>
+                    </div>
+                    <div v-else class="auth-user-logged-in">
+                        <div class="user-info-section">
+                            <div class="user-info-row">
+                                <span class="user-label">Token</span>
+                                <div class="token-display">
+                                    <code class="token-text">{{ showToken ? userToken : '***' }}</code>
+                                    <button class="icon-btn" @click="toggleToken" :title="showToken ? t('auth.hide') : t('auth.show')">
+                                        <svg v-if="!showToken" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                            <circle cx="12" cy="12" r="3"/>
+                                        </svg>
+                                        <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                                            <line x1="1" y1="1" x2="23" y2="23"/>
+                                        </svg>
+                                    </button>
+                                    <button class="icon-btn" @click="copyToken" :title="t('auth.copyToken')">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <button class="logout-btn" @click="logout">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                                <polyline points="16 17 21 12 16 7"/>
+                                <line x1="21" y1="12" x2="9" y2="12"/>
+                            </svg>
+                            {{ t('auth.logout') }}
+                        </button>
+                    </div>
+                    <div v-if="authError" class="error">{{ authError }}</div>
+                    <div v-if="authInfo" class="info">{{ authInfo }}</div>
+                    <div v-if="copySuccess" class="copy-success">{{ copySuccess }}</div>
+                    <div class="lang-switcher" style="margin-top: 6px;">
+                        <button class="lang-btn" :class="{ active: currentLang === 'zh-CN' }" @click="switchLang('zh-CN')">中</button>
+                        <button class="lang-btn" :class="{ active: currentLang === 'en' }" @click="switchLang('en')">EN</button>
+                    </div>
+                </div>
+                </div>
+            </div>
+            <div class="container">
+                <div class="sidebar">
+                    <!-- MCP 分组 -->
+                    <div class="menu-group">
+                        <div class="menu-group-header" @click="toggleGroup('mcp')">
+                            <span class="group-toggle">{{ expandedGroups.mcp ? '▼' : '▶' }}</span>
+                            <span class="group-title">{{ t('nav.mcpGroup') }}</span>
+                        </div>
+                        <div class="menu-group-content" v-show="expandedGroups.mcp">
+                            <div class="menu-header" @click="handleSystemToolsRefresh" :class="{ active: activeMenu === 'system' }">
+                                <h3>{{ t('nav.systemTools') }}</h3>
+                                <button class="refresh-btn" :title="t('nav.refresh')">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4C7.58 4 4.01 7.58 4.01 12C4.01 16.42 7.58 20 12 20C15.73 20 18.84 17.45 19.73 14H17.65C16.83 16.33 14.61 18 12 18C8.69 18 6 15.31 6 12C6 8.69 8.69 6 12 6C13.66 6 15.14 6.69 16.22 7.78" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M17.65 6.35H19.73V8.43C20.79 9.48 21.5 10.8 21.5 12.2C21.5 13.6 20.79 14.92 19.73 15.98C18.68 17.03 17.36 17.75 15.96 17.75C14.56 17.75 13.24 17.03 12.18 15.98L9.35 13.15" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="menu-header" @click="handleCreateToolsRefresh" :class="{ active: activeMenu === 'create' }">
+                                <h3>{{ t('nav.userTools') }}</h3>
+                                <button class="refresh-btn" :title="t('nav.refresh')">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4C7.58 4 4.01 7.58 4.01 12C4.01 16.42 7.58 20 12 20C15.73 20 18.84 17.45 19.73 14H17.65C16.83 16.33 14.61 18 12 18C8.69 18 6 15.31 6 12C6 8.69 8.69 6 12 6C13.66 6 15.14 6.69 16.22 7.78" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M17.65 6.35H19.73V8.43C20.79 9.48 21.5 10.8 21.5 12.2C21.5 13.6 20.79 14.92 19.73 15.98C18.68 17.03 17.36 17.75 15.96 17.75C14.56 17.75 13.24 17.03 12.18 15.98L9.35 13.15" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="menu-header" @click="handleUserToolsRefresh" :class="{ active: activeMenu === 'user' }">
+                                <h3>{{ t('nav.subscribedTools') }}</h3>
+                                <button class="refresh-btn" :title="t('nav.refresh')">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4C7.58 4 4.01 7.58 4.01 12C4.01 16.42 7.58 20 12 20C15.73 20 18.84 17.45 19.73 14H17.65C16.83 16.33 14.61 18 12 18C8.69 18 6 15.31 6 12C6 8.69 8.69 6 12 6C13.66 6 15.14 6.69 16.22 7.78" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M17.65 6.35H19.73V8.43C20.79 9.48 21.5 10.8 21.5 12.2C21.5 13.6 20.79 14.92 19.73 15.98C18.68 17.03 17.36 17.75 15.96 17.75C14.56 17.75 13.24 17.03 12.18 15.98L9.35 13.15" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Admin 分组 (仅管理员可见) -->
+                    <div class="menu-group" v-if="isAdmin">
+                        <div class="menu-group-header admin-group-header" @click="toggleGroup('admin')">
+                            <span class="group-toggle">{{ expandedGroups.admin ? '▼' : '▶' }}</span>
+                            <span class="group-title">🛡️ {{ t('nav.adminGroup') }}</span>
+                        </div>
+                        <div class="menu-group-content" v-show="expandedGroups.admin">
+                            <div class="menu-header" @click="handleAdminToolsRefresh" :class="{ active: activeMenu === 'adminTools' }">
+                                <h3>{{ t('nav.adminTools') }}</h3>
+                                <button class="refresh-btn" :title="t('nav.refresh')">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4C7.58 4 4.01 7.58 4.01 12C4.01 16.42 7.58 20 12 20C15.73 20 18.84 17.45 19.73 14H17.65C16.83 16.33 14.61 18 12 18C8.69 18 6 15.31 6 12C6 8.69 8.69 6 12 6C13.66 6 15.14 6.69 16.22 7.78" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M17.65 6.35H19.73V8.43C20.79 9.48 21.5 10.8 21.5 12.2C21.5 13.6 20.79 14.92 19.73 15.98C18.68 17.03 17.36 17.75 15.96 17.75C14.56 17.75 13.24 17.03 12.18 15.98L9.35 13.15" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="menu-header" @click="handleAdminUsersRefresh" :class="{ active: activeMenu === 'adminUsers' }">
+                                <h3>{{ t('nav.adminUsers') }}</h3>
+                                <button class="refresh-btn" :title="t('nav.refresh')">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4C7.58 4 4.01 7.58 4.01 12C4.01 16.42 7.58 20 12 20C15.73 20 18.84 17.45 19.73 14H17.65C16.83 16.33 14.61 18 12 18C8.69 18 6 15.31 6 12C6 8.69 8.69 6 12 6C13.66 6 15.14 6.69 16.22 7.78" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M17.65 6.35H19.73V8.43C20.79 9.48 21.5 10.8 21.5 12.2C21.5 13.6 20.79 14.92 19.73 15.98C18.68 17.03 17.36 17.75 15.96 17.75C14.56 17.75 13.24 17.03 12.18 15.98L9.35 13.15" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="main-content">
+                    <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
+                    <div v-if="error" class="error">{{ error }}</div>
+                    <div v-if="!loading && !error">
+                        <div class="tools-list" v-if="activeMenu === 'system'">
+                            <div class="category-section" v-for="(tools, category) in categorizedSystemTools" :key="category">
+                                <div class="category-header" @click="toggleCategory('system_' + category)">
+                                    <span class="category-toggle">{{ expandedCategories['system_' + category] ? '▼' : '▶' }}</span>
+                                    <strong>{{ category }} ({{ tools.length }})</strong>
+                                </div>
+                                <div class="category-content" :id="'system_' + category" v-show="expandedCategories['system_' + category]">
+                                    <div class="tool-item" v-for="tool in tools" :key="tool.id">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                                            <h3>{{ tool.tool_name || t('common.noName') }}</h3>
+                                            <button @click="openSubscribeDialog(tool)" class="btn-primary subscribe-btn">
+                                                {{ t('common.subscribe') }}
+                                            </button>
+                                        </div>
+                                        <p><strong>{{ t('common.descriptionColon') }}</strong> {{ tool.description || t('common.noDesc') }}</p>
+                                        <div v-if="(tool.user_parameters && tool.user_parameters.trim() !== '{}' && Object.keys(parseJSON(tool.user_parameters)).length > 0) || (tool.param_description && tool.param_description.trim() !== '{}' && Object.keys(parseJSON(tool.param_description)).length > 0)">
+                                            <div class="toggle-section" @click="(event) => { if (tool && tool.tool_code) toggleParams(event, tool.tool_code) }">
+                                                <p style="display: inline;"><strong>{{ t('common.params') }}</strong></p>
+                                                <span class="toggle-icon">{{ expandedParams[tool.tool_code] ? '▼' : '▶' }}</span>
+                                            </div>
+                                            <div v-if="expandedParams[tool.tool_code]" class="section-content">
+                                                <div v-if="tool.user_parameters && Object.keys(parseJSON(tool.user_parameters)).length > 0">
+                                                    <p><strong>{{ t('system.userParams') }}</strong></p>
+                                                    <table class="params-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>{{ t('common.paramName') }}</th>
+                                                                <th>{{ t('common.description') }}</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <tr v-for="(value, key) in parseJSON(tool.user_parameters)" :key="key">
+                                                                <td><code>{{ key }}</code></td>
+                                                                <td>{{ value }}</td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <div v-if="tool.param_description && Object.keys(parseJSON(tool.param_description)).length > 0">
+                                                    <p><strong>{{ t('system.toolParams') }}</strong></p>
+                                                    <table class="params-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>{{ t('common.paramName') }}</th>
+                                                                <th>{{ t('common.description') }}</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <tr v-for="(value, key) in parseJSON(tool.param_description)" :key="key">
+                                                                <td><code>{{ key }}</code></td>
+                                                                <td>{{ value }}</td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="tools-list" v-if="activeMenu === 'create'" id="create-tools-container">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                                <h3>{{ t('create.myTools') }}</h3>
+                                <button @click="toggleCreateForm" class="btn-primary">
+                                    {{ showCreateForm ? t('create.backToList') : t('create.newTool') }}
+                                </button>
+                            </div>
+
+                            <div v-if="!showCreateForm && createdTools && createdTools.length > 0" class="tool-list">
+                                <div class="tool-item" v-for="tool in createdTools" :key="tool.tool_code">
+                                    <div class="tool-header" @click.stop="toggleToolExpansion(tool.tool_code)">
+                                        <p style="display: inline;">{{ t('create.toolNamePrefix') }}{{ tool.tool_name }}{{ t('create.descPrefix') }}{{ tool.description }}&nbsp;&nbsp;</p>
+                                        <span class="toggle-icon" >{{ expandedTools[tool.tool_code] ? '▼' : '▶' }}</span>
+                                    </div>
+                                    <div v-if="expandedTools[tool.tool_code]" class="tool-actions">
+                                        <div v-if="selectedTool && selectedTool.tool_code === tool.tool_code">
+                                            <div v-if="Object.keys(parseJSON(selectedTool.user_parameters)).length > 0">
+                                                <p><strong>{{ t('create.userConfigParams') }}</strong></p>
+                                                <table class="params-table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>{{ t('common.paramName') }}</th>
+                                                            <th>{{ t('common.description') }}</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr v-for="(value, key) in parseJSON(selectedTool.user_parameters)" :key="key">
+                                                            <td><code>{{ key }}</code></td>
+                                                            <td>{{ value }}</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <div v-if="Object.keys(parseJSON(selectedTool.param_description)).length > 0">
+                                                <p><strong>{{ t('create.toolParamDesc') }}</strong></p>
+                                                <table class="params-table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>{{ t('common.paramName') }}</th>
+                                                            <th>{{ t('common.description') }}</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr v-for="(value, key) in parseJSON(selectedTool.param_description)" :key="key">
+                                                            <td><code>{{ key }}</code></td>
+                                                            <td>{{ value }}</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <div v-if="selectedTool.code &&  selectedTool.code !== ''">
+                                                <p><strong>{{ t('create.toolPythonCode') }}</strong></p>
+                                                <div class="markdown-code-container" v-html="getRenderedMarkdown(selectedTool.code)"></div>
+                                                <div style="margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                                    <button @click="startEditTool(selectedTool)" class="edit-btn">{{ t('create.editTool') }}</button>
+                                                    <button @click="showShareInput(selectedTool.tool_code)" class="btn-share">{{ t('common.share') }}</button>
+                                                    <button @click="promoteTool(selectedTool.tool_code)" class="btn-promote">{{ t('create.promoteToSystem') }}</button>
+                                                </div>
+                                                <div v-if="shareToolCode === selectedTool.tool_code" style="margin-top: 10px; display: flex; gap: 8px; align-items: center;">
+                                                    <input type="text" v-model="shareTargetEmails" :placeholder="t('create.shareEmailPlaceholder')" style="flex:1;">
+                                                    <button @click="shareTool(selectedTool.tool_code)" class="btn-confirm">{{ t('create.confirmShare') }}</button>
+                                                    <button @click="cancelShare" class="btn-cancel">{{ t('common.cancel') }}</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div v-if="showCreateForm || isEditCreatedTool" class="tool-form">
+                                <h3>{{ isEditCreatedTool ? t('create.editTool') : t('create.newTool') }}</h3>
+                                <form :id="isEditCreatedTool ? 'edit-tool-form' : 'create-tool-form'" @submit.prevent>
+                                    <div class="form-group">
+                                        <label>{{ t('create.toolName') }}</label>
+                                        <input type="text" v-model="currentTool.tool_name" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>{{ t('create.toolDesc') }}</label>
+                                        <input type="text" v-model="currentTool.description">
+                                    </div>
+                                    <div class="form-group" style="display: flex; align-items: center; gap: 10px;">
+                                        <span>{{ t('create.allowCustomParams') }}</span>
+                                        <label class="switch">
+                                            <input type="checkbox" v-model="currentTool.allow_custom_params">
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>{{ t('create.userParams') }}</label>
+                                        <div class="form-group" v-for="(desc, param) in currentTool.user_parameters" :key="param">
+                                            <div style="display: flex; gap: 5px; align-items: center;">
+                                                <span style="min-width: 120px;">{{ param }}:</span>
+                                                <input type="text" v-model="currentTool.user_parameters[param]" :placeholder="desc" style="flex: 1;">
+                                                <button type="button" class="btn-small" @click="removeUserParam(param)" :title="t('common.delete')">&times;</button>
+                                            </div>
+                                        </div>
+                                        <div style="display: flex; gap: 5px; align-items: center; margin-top: 5px;">
+                                            <input type="text" v-model="newUserParamKey" :placeholder="t('common.paramNameLabel')" style="width: 120px;">
+                                            <input type="text" v-model="newUserParamValue" :placeholder="t('common.paramDesc')" style="flex: 1;">
+                                            <button type="button" class="btn-small" @click="addUserParam">{{ t('common.add') }}</button>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>{{ t('create.paramSettings') }}</label>
+                                        <div class="form-group" v-for="(desc, param) in currentTool.param_description" :key="param">
+                                            <div style="display: flex; gap: 5px; align-items: center;">
+                                                <span style="min-width: 120px;">{{ param }}:</span>
+                                                <input type="text" v-model="currentTool.param_description[param]" :placeholder="desc" style="flex: 1;">
+                                                <label style="display: flex; align-items: center; gap: 3px; white-space: nowrap; cursor: pointer;">
+                                                    <input type="checkbox" :checked="currentTool.required_params && currentTool.required_params[param]" @change="toggleParamRequired(param, $event)">
+                                                    {{ t('common.required') }}
+                                                </label>
+                                                <button type="button" class="btn-small" @click="removeParamDesc(param)" :title="t('common.delete')">&times;</button>
+                                            </div>
+                                        </div>
+                                        <div style="display: flex; gap: 5px; align-items: center; margin-top: 5px;">
+                                            <input type="text" v-model="newParamDescKey" :placeholder="t('common.paramNameLabel')" style="width: 120px;">
+                                            <input type="text" v-model="newParamDescValue" :placeholder="t('common.paramDesc')" style="flex: 1;">
+                                            <label style="display: flex; align-items: center; gap: 3px; white-space: nowrap; cursor: pointer;">
+                                                <input type="checkbox" v-model="newParamDescRequired">
+                                                {{ t('common.required') }}
+                                            </label>
+                                            <button type="button" class="btn-small" @click="addParamDesc">{{ t('common.add') }}</button>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                                            <label>{{ t('create.pythonCode') }}</label>
+                                            <div style="display: flex; gap: 6px;">
+                                                <button type="button" class="btn-small" @click="generateCode" :title="t('create.generateCodeTip')">{{ t('create.generateCode') }}</button>
+                                                <button type="button" class="btn-small" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);" @click="testCode" :title="t('create.testCodeTip')">{{ t('create.testCode') }}</button>
+                                            </div>
+                                        </div>
+                                        <textarea v-model="currentTool.code" rows="10" required></textarea>
+                                        <div v-if="testResult" class="test-result" :class="testResult.success ? 'test-success' : 'test-fail'">
+                                            {{ testResult.message }}
+                                        </div>
+                                    </div>
+                                    <button type="button" id="submit-tool" class="btn-primary" @click.prevent="submitTool">
+                                        {{ isEditCreatedTool ? t('create.saveChanges') : t('create.createTool') }}
+                                    </button>
+                                    <button type="button" @click="cancelEdit" class="btn-cancel" style="margin-left: 10px;">
+                                        {{ t('common.cancel') }}
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        <div class="tools-list" v-if="activeMenu === 'user'">
+                            <div class="category-section" v-for="(tools, category) in categorizedUserTools" :key="category">
+                                <div class="category-header" @click="toggleCategory('user_' + category)">
+                                    <span class="category-toggle">{{ expandedCategories['user_' + category] ? '▼' : '▶' }}</span>
+                                    <strong>{{ category }} ({{ tools.length }})</strong>
+                                </div>
+                                <div class="category-content" :id="'user_' + category" v-show="expandedCategories['user_' + category]">
+                                    <div class="tool-item" v-for="tool in tools" :key="tool.id">
+                                        <h3 style="display: flex; align-items: center; justify-content: space-between;">
+                                            <span style="display: flex; align-items: center; gap: 10px;">
+                                                <span v-if="!editingToolId || editingToolId !== tool.id">{{ tool.tool_name || t('common.noName') }}</span>
+                                                <label class="switch">
+                                                    <input type="checkbox" :checked="tool.is_enabled" @change="toggleToolStatus(tool.tool_name, $event.target.checked)">
+                                                    <span class="slider"></span>
+                                                </label>
+                                                <button @click="editTool(tool.id)" style="padding: 4px 8px; font-size: 12px;" v-if="!editingToolId || editingToolId !== tool.id">{{ t('common.edit') }}</button>
+                                            </span>
+                                        </h3>
+
+                                        <p v-if="!editingToolId || editingToolId !== tool.id"><strong>{{ t('user.toolDesc') }}</strong> {{ tool.func_desctiption || t('common.noDesc') }}</p>
+                                        <p v-if="!editingToolId || editingToolId !== tool.id"><strong>{{ t('user.paramDesc') }}</strong></p>
+                                        <table class="params-table" v-if="!editingToolId || editingToolId !== tool.id">
+                                            <thead>
+                                                <tr>
+                                                    <th>{{ t('common.paramName') }}</th>
+                                                    <th>{{ t('common.description') }}</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr v-for="(value, key) in parseJSON(tool.func_param)" :key="key">
+                                                    <td><code>{{ key }}</code></td>
+                                                    <td>{{ value }}</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        <p v-if="!editingToolId || editingToolId !== tool.id"><strong>{{ t('user.configValues') }}</strong></p>
+                                        <table class="params-table" v-if="!editingToolId || editingToolId !== tool.id">
+                                            <thead>
+                                                <tr>
+                                                    <th>{{ t('user.configItem') }}</th>
+                                                    <th>{{ t('user.value') }}</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr v-for="(value, key) in parseJSON(tool.config)" :key="key">
+                                                    <td><code>{{ key }}</code></td>
+                                                    <td><code>{{ value }}</code></td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        <div v-show="(editingToolId === tool.id)">
+                                            <div class="form-group">
+                                                <label>{{ t('create.toolName') }}</label>
+                                                <input type="text" v-model="editingTool.tool_name">
+                                            </div>
+                                            <div class="form-group">
+                                                <label>{{ t('create.toolDesc') }}</label>
+                                                <input type="text" v-model="editingTool.func_desctiption">
+                                            </div>
+                                            <div class="params-edit">
+                                                <h4>{{ t('user.paramDescH4') }}</h4>
+                                                <div class="form-group" style="display: flex; align-items: center; gap: 10px;" v-for="(value, key) in parseJSON(tool.func_param)" :key="key">
+                                                    <label style="width: 100px;">{{ key }}:</label>
+                                                    <input type="text" v-model="editingTool.func_param[key]">
+                                                </div>
+                                            </div>
+                                            <div class="config-edit">
+                                                <h4>{{ t('user.configItemH4') }}</h4>
+                                                <div class="form-group" style="display: flex; align-items: center; width: 100%; gap: 10px;" v-for="(value, key) in editingTool.config" :key="key">
+                                                    <label :style="{width: '100px', fontWeight: editingTool.protected_fields && editingTool.protected_fields.includes(key) ? 'bold' : 'normal'}">
+                                                        {{ key }}
+                                                        <span v-if="editingTool.protected_fields && editingTool.protected_fields.includes(key)" style="color: #f56c6c; font-size: 12px;">*</span>
+                                                    </label>
+                                                    <input type="text" v-model="editingTool.config[key]" style="flex: 1; min-width: 0;">
+                                                    <button
+                                                        v-if="!(editingTool.protected_fields && editingTool.protected_fields.includes(key))"
+                                                        @click="removeConfig(key)"
+                                                        class="close-btn"
+                                                        style="padding: 0 5px; font-size: 14px; flex-shrink: 0;"
+                                                        :title="t('common.delete')"
+                                                    >&times;</button>
+                                                </div>
+                                                <div v-if="editingTool.allow_custom_params" style="display: flex; align-items: center; gap: 10px; margin-top: 10px;">
+                                                    <input type="text" v-model="editingTool.newConfigKey" :placeholder="t('user.configItemName')" style="padding: 2px 6px; font-size: 12px; width: 100px;">
+                                                    <input type="text" v-model="editingTool.newConfigValue" :placeholder="t('user.configItemValue')" style="padding: 2px 6px; font-size: 12px; width: 100px;">
+                                                    <button @click="addConfig" class="btn-small" style="padding: 2px 6px; font-size: 12px;">{{ t('common.add') }}</button>
+                                                </div>
+                                            </div>
+                                            <div style="display: flex; gap: 5px; margin-top: 10px;">
+                                                <button @click="saveTool(tool.id)" style="padding: 4px 8px; font-size: 12px;">{{ t('common.save') }}</button>
+                                                <button @click="cancelUsertoolEdit" style="padding: 4px 8px; font-size: 12px;">{{ t('common.cancel') }}</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Admin: 系统工具管理 -->
+                        <div class="tools-list" v-if="activeMenu === 'adminTools' && isAdmin">
+                            <div v-if="!adminShowEditForm">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                                    <h3>{{ t('nav.adminTools') }}</h3>
+                                </div>
+                                <div class="category-section" v-for="(tools, category) in categorizedAdminSystemTools" :key="'admin_' + category">
+                                    <div class="category-header" @click="toggleCategory('admin_' + category)">
+                                        <span class="category-toggle">{{ expandedCategories['admin_' + category] ? '▼' : '▶' }}</span>
+                                        <strong>{{ category }} ({{ tools.length }})</strong>
+                                    </div>
+                                    <div class="category-content" v-show="expandedCategories['admin_' + category]">
+                                        <div class="tool-item" v-for="tool in tools" :key="'admin_' + tool.tool_code">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                                                <h3>{{ tool.tool_name || t('common.noName') }}</h3>
+                                                <div style="display: flex; gap: 6px;">
+                                                    <button @click="adminStartEditTool(tool)" class="btn-primary" style="padding: 4px 12px; font-size: 12px;">{{ t('common.edit') }}</button>
+                                                    <button @click="adminDeleteTool(tool.tool_code)" class="btn-danger" style="padding: 4px 12px; font-size: 12px;">{{ t('common.delete') }}</button>
+                                                </div>
+                                            </div>
+                                            <p><strong>{{ t('common.descriptionColon') }}</strong> {{ tool.description || t('common.noDesc') }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Admin 编辑系统工具表单 -->
+                            <div v-if="adminShowEditForm && adminEditingTool" class="tool-form">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                                    <h3>{{ t('admin.editSystemTool') }}: {{ adminEditingTool.tool_name }}</h3>
+                                    <button @click="adminCancelEdit" class="btn-cancel">{{ t('admin.backToList') }}</button>
+                                </div>
+                                <form @submit.prevent>
+                                    <div class="form-group">
+                                        <label>{{ t('create.toolName') }}</label>
+                                        <input type="text" v-model="adminEditingTool.tool_name" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>{{ t('admin.toolCategory') }}</label>
+                                        <input type="text" v-model="adminEditingTool.category">
+                                    </div>
+                                    <div class="form-group">
+                                        <label>{{ t('create.toolDesc') }}</label>
+                                        <input type="text" v-model="adminEditingTool.description">
+                                    </div>
+                                    <div class="form-group" style="display: flex; align-items: center; gap: 10px;">
+                                        <span>{{ t('create.allowCustomParams') }}</span>
+                                        <label class="switch">
+                                            <input type="checkbox" v-model="adminEditingTool.allow_custom_params">
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>{{ t('create.userParams') }}</label>
+                                        <div class="form-group" v-for="(desc, param) in adminEditingTool.user_parameters" :key="'aup_' + param">
+                                            <div style="display: flex; gap: 5px; align-items: center;">
+                                                <span style="min-width: 120px;">{{ param }}:</span>
+                                                <input type="text" v-model="adminEditingTool.user_parameters[param]" style="flex: 1;">
+                                                <button type="button" class="btn-small" @click="adminRemoveUserParam(param)" :title="t('common.delete')">&times;</button>
+                                            </div>
+                                        </div>
+                                        <div style="display: flex; gap: 5px; align-items: center; margin-top: 5px;">
+                                            <input type="text" v-model="adminNewUserParamKey" :placeholder="t('common.paramNameLabel')" style="width: 120px;">
+                                            <input type="text" v-model="adminNewUserParamValue" :placeholder="t('common.paramDesc')" style="flex: 1;">
+                                            <button type="button" class="btn-small" @click="adminAddUserParam">{{ t('common.add') }}</button>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>{{ t('create.paramSettings') }}</label>
+                                        <div class="form-group" v-for="(desc, param) in adminEditingTool.param_description" :key="'apd_' + param">
+                                            <div style="display: flex; gap: 5px; align-items: center;">
+                                                <span style="min-width: 120px;">{{ param }}:</span>
+                                                <input type="text" v-model="adminEditingTool.param_description[param]" style="flex: 1;">
+                                                <label style="display: flex; align-items: center; gap: 3px; white-space: nowrap; cursor: pointer;">
+                                                    <input type="checkbox" :checked="adminEditingTool.required_params && adminEditingTool.required_params[param]" @change="adminToggleParamRequired(param, $event)">
+                                                    {{ t('common.required') }}
+                                                </label>
+                                                <button type="button" class="btn-small" @click="adminRemoveParamDesc(param)" :title="t('common.delete')">&times;</button>
+                                            </div>
+                                        </div>
+                                        <div style="display: flex; gap: 5px; align-items: center; margin-top: 5px;">
+                                            <input type="text" v-model="adminNewParamDescKey" :placeholder="t('common.paramNameLabel')" style="width: 120px;">
+                                            <input type="text" v-model="adminNewParamDescValue" :placeholder="t('common.paramDesc')" style="flex: 1;">
+                                            <label style="display: flex; align-items: center; gap: 3px; white-space: nowrap; cursor: pointer;">
+                                                <input type="checkbox" v-model="adminNewParamDescRequired">
+                                                {{ t('common.required') }}
+                                            </label>
+                                            <button type="button" class="btn-small" @click="adminAddParamDesc">{{ t('common.add') }}</button>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                                            <label>{{ t('create.pythonCode') }}</label>
+                                            <div style="display: flex; gap: 6px;">
+                                                <button type="button" class="btn-small" @click="adminGenerateCode" :title="t('create.generateCodeTip')">{{ t('create.generateCode') }}</button>
+                                                <button type="button" class="btn-small" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);" @click="adminTestCode" :title="t('create.testCodeTip')">{{ t('create.testCode') }}</button>
+                                            </div>
+                                        </div>
+                                        <textarea v-model="adminEditingTool.code" rows="10"></textarea>
+                                        <div v-if="adminTestResult" class="test-result" :class="adminTestResult.success ? 'test-success' : 'test-fail'">
+                                            {{ adminTestResult.message }}
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn-primary" @click="adminSaveTool">{{ t('create.saveChanges') }}</button>
+                                    <button type="button" @click="adminCancelEdit" class="btn-cancel" style="margin-left: 10px;">{{ t('common.cancel') }}</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Admin: 用户管理 -->
+                        <div class="tools-list" v-if="activeMenu === 'adminUsers' && isAdmin">
+                            <h3 style="margin-bottom: 15px;">{{ t('admin.userManagement') }}</h3>
+                            <div v-if="adminUsersLoading" class="loading">{{ t('common.loading') }}</div>
+                            <table class="params-table admin-users-table" v-if="!adminUsersLoading && adminUsers.length > 0">
+                                <thead>
+                                    <tr>
+                                        <th>{{ t('admin.userId') }}</th>
+                                        <th>{{ t('admin.email') }}</th>
+                                        <th>{{ t('admin.role') }}</th>
+                                        <th>{{ t('admin.status') }}</th>
+                                        <th>{{ t('admin.createdAt') }}</th>
+                                        <th>{{ t('admin.actions') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="user in adminUsers" :key="user.user_id">
+                                        <td><code>{{ user.user_id }}</code></td>
+                                        <td>{{ user.email || '-' }}</td>
+                                        <td>
+                                            <select
+                                                :value="user.role"
+                                                @change="adminUpdateUserRole(user.user_id, $event.target.value)"
+                                                class="role-select"
+                                                :class="'role-' + user.role"
+                                            >
+                                                <option value="admin">admin</option>
+                                                <option value="user">user</option>
+                                                <option value="guest">guest</option>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <span :class="user.is_active ? 'status-active' : 'status-inactive'">
+                                                {{ user.is_active ? t('admin.active') : t('admin.inactive') }}
+                                            </span>
+                                        </td>
+                                        <td>{{ user.created_at ? user.created_at.substring(0, 10) : '-' }}</td>
+                                        <td>
+                                            <button
+                                                class="btn btn-warning btn-sm"
+                                                @click="adminResetPassword(user.user_id)"
+                                                :title="t('admin.resetPassword')"
+                                            >🔑</button>
+                                            <button
+                                                class="btn btn-danger btn-sm"
+                                                @click="adminDeleteUser(user.user_id)"
+                                                :disabled="user.user_id === userId"
+                                                :title="user.user_id === userId ? t('admin.msg.cannotDeleteSelf') : t('admin.deleteUser')"
+                                            >🗑️</button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            <!-- 订阅弹窗 -->
+            <div class="modal" v-if="showSubscribeDialog">
+                <div class="modal-content" @click.stop>
+                    <div class="modal-header">
+                        <h3>{{ t('subscribe.title') }}</h3>
+                        <button @click.stop="closeSubscribeDialog" class="close-btn">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label>{{ t('subscribe.toolName') }}</label>
+                            <input type="text" v-model="subscribeTool.tool_name">
+                        </div>
+                        <div class="form-group">
+                            <label>{{ t('subscribe.toolDesc') }}</label>
+                            <textarea v-model="subscribeTool.description"></textarea>
+                        </div>
+
+                        <div v-if="subscribeTool.user_parameters && Object.keys(subscribeTool.user_parameters).length > 0">
+                            <h4>{{ t('subscribe.userParams') }}</h4>
+                            <div class="form-group" v-for="(desc, param) in subscribeTool.user_parameters" :key="param">
+                                <label>{{ param }}:</label>
+                                <input type="text" v-model="subscribeTool.user_param_values[param]" :placeholder="desc">
+                            </div>
+                        </div>
+
+                        <div v-if="subscribeTool.allow_custom_params">
+                            <h4>{{ t('subscribe.customParams') }}</h4>
+                            <div class="form-group">
+                                <label>{{ t('subscribe.paramName') }}</label>
+                                <input type="text" v-model="newCustomParamName" :placeholder="t('subscribe.paramNamePlaceholder')">
+                            </div>
+                            <div class="form-group">
+                                <label>{{ t('subscribe.paramValue') }}</label>
+                                <input type="text" v-model="newCustomParamValue" :placeholder="t('subscribe.paramValuePlaceholder')">
+                            </div>
+                            <button @click="addCustomParam" class="btn-small">{{ t('subscribe.addParam') }}</button>
+
+                            <div v-if="Object.keys(subscribeTool.custom_params).length > 0" style="margin-top: 10px;">
+                                <div v-for="(value, name) in subscribeTool.custom_params" :key="name" style="display: flex; align-items: center; gap: 10px; margin-bottom: 5px;">
+                                    <span><strong>{{ name }}:</strong> {{ value }}</span>
+                                    <button @click="removeCustomParam(name)" class="btn-small btn-danger">{{ t('common.delete') }}</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-if="subscribeTool.param_description && Object.keys(subscribeTool.param_description).length > 0">
+                            <h4>{{ t('subscribe.toolParams') }}</h4>
+                            <div class="form-group" v-for="(desc, param) in subscribeTool.param_description" :key="param">
+                                <label>{{ param }}:</label>
+                                <input type="text" v-model="subscribeTool.tool_param_values[param]" :placeholder="desc">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button @click="subscribeToTool" class="btn-primary">{{ t('subscribe.confirm') }}</button>
+                        <button @click="closeSubscribeDialog" class="btn-cancel">{{ t('common.cancel') }}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script type="module" src="app.js"></script>
+</body>
+</html>

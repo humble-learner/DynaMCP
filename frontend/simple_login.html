@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DynaMCP - Login</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        /* 顶部导航栏 */
+        .login-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 70px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            z-index: 1000;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .header-logo {
+            width: 45px;
+            height: 45px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .header-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #1f2937;
+        }
+
+        .header-right a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.3s;
+        }
+
+        .header-right a:hover {
+            color: #764ba2;
+        }
+
+        /* 主容器 */
+        .login-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 120px 20px 40px;
+        }
+
+        .login-card {
+            background: #fff;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 50px;
+            width: 100%;
+            max-width: 450px;
+            animation: fadeInUp 0.6s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .login-card h2 {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1f2937;
+            margin: 0 0 10px;
+            text-align: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .login-card p.subtitle {
+            text-align: center;
+            color: #6b7280;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        /* 登录/注册切换 */
+        .auth-switch {
+            display: flex;
+            background: #f3f4f6;
+            border-radius: 10px;
+            padding: 4px;
+            margin-bottom: 25px;
+        }
+
+        .auth-switch button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: transparent;
+            color: #6b7280;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .auth-switch button.active {
+            background: #fff;
+            color: #667eea;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .auth-switch button:hover:not(.active) {
+            color: #374151;
+        }
+
+        /* 表单样式 */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #374151;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            font-size: 15px;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        .form-group input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-group input::placeholder {
+            color: #9ca3af;
+        }
+
+        /* 按钮样式 */
+        .btn-primary {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            width: 100%;
+            padding: 14px;
+            background: #f3f4f6;
+            color: #374151;
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        .btn-secondary:hover {
+            background: #e5e7eb;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .btn-group button {
+            flex: 1;
+        }
+
+        /* 消息提示 */
+        .message {
+            padding: 14px 16px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .message.error {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            display: block;
+        }
+
+        .message.info {
+            background: #eff6ff;
+            color: #2563eb;
+            border: 1px solid #bfdbfe;
+            display: block;
+        }
+
+        .message.success {
+            background: #f0fdf4;
+            color: #16a34a;
+            border: 1px solid #bbf7d0;
+            display: block;
+        }
+
+        /* 隐藏元素 */
+        .hidden {
+            display: none !important;
+        }
+    </style>
+    <script src="i18n.js"></script>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header class="login-header">
+        <div class="header-left">
+            <div class="header-logo">🔧</div>
+            <h1 class="header-title" id="header-title">工具管理系统</h1>
+        </div>
+        <div class="header-right">
+            <div class="lang-switcher" style="display: inline-flex; align-items: center; gap: 2px; background: #f1f5f9; border-radius: 6px; padding: 2px; border: 1px solid #e2e8f0; margin-right: 8px;">
+                <button class="lang-toggle-btn" onclick="switchPageLang('zh-CN')" style="padding: 4px 10px; font-size: 11px; font-weight: 600; border: none; border-radius: 4px; cursor: pointer; min-width: 32px;">中</button>
+                <button class="lang-toggle-btn" onclick="switchPageLang('en')" style="padding: 4px 10px; font-size: 11px; font-weight: 600; border: none; border-radius: 4px; cursor: pointer; min-width: 32px;">EN</button>
+            </div>
+            <a href="home.html" id="back-home-link">← 返回首页</a>
+        </div>
+    </header>
+
+    <div class="login-container">
+        <!-- 登录/注册表单 -->
+        <div class="login-card" id="login-form-card">
+            <h2 id="form-title">欢迎登录</h2>
+            <p class="subtitle" id="form-subtitle">输入您的账号信息以继续</p>
+
+            <div class="auth-switch">
+                <button id="tab-login" class="active" onclick="switchToLogin()">登录</button>
+                <button id="tab-register" onclick="switchToRegister()">注册</button>
+                <button id="tab-changepwd" onclick="switchToChangePassword()">修改密码</button>
+            </div>
+
+            <div id="message" class="message"></div>
+
+            <form id="auth-form" onsubmit="handleSubmit(event)">
+                <div class="form-group">
+                    <label for="email" id="email-label">邮箱</label>
+                    <input type="email" id="email" placeholder="请输入邮箱" required autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label for="password" id="password-label">密码</label>
+                    <input type="password" id="password" placeholder="请输入密码（至少6位）" required autocomplete="current-password">
+                </div>
+                <div class="form-group hidden" id="new-password-group">
+                    <label for="new-password" id="new-password-label">新密码</label>
+                    <input type="password" id="new-password" placeholder="请输入新密码（至少6位）" autocomplete="new-password">
+                </div>
+                <div class="form-group hidden" id="confirm-password-group">
+                    <label for="confirm-password" id="confirm-password-label">确认密码</label>
+                    <input type="password" id="confirm-password" placeholder="请再次输入新密码" autocomplete="new-password">
+                </div>
+                <button type="submit" class="btn-primary" id="submit-btn">登录</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://' + window.location.hostname + ':8002';
+        let currentMode = 'login';
+
+        function clearActiveTab() {
+            document.getElementById('tab-login').classList.remove('active');
+            document.getElementById('tab-register').classList.remove('active');
+            document.getElementById('tab-changepwd').classList.remove('active');
+        }
+
+        // 切换到登录模式
+        function switchToLogin() {
+            currentMode = 'login';
+            clearActiveTab();
+            document.getElementById('tab-login').classList.add('active');
+            document.getElementById('tab-login').textContent = window.i18n.t('auth.login');
+            document.getElementById('tab-register').textContent = window.i18n.t('auth.register');
+            document.getElementById('tab-changepwd').textContent = window.i18n.t('auth.changePassword');
+            document.getElementById('form-title').textContent = window.i18n.t('login.welcome');
+            document.getElementById('form-subtitle').textContent = window.i18n.t('login.subtitleAlt');
+            document.getElementById('submit-btn').textContent = window.i18n.t('auth.login');
+            document.getElementById('password-label').textContent = window.i18n.t('auth.passwordLabel');
+            document.getElementById('password').placeholder = window.i18n.t('login.passwordPlaceholder');
+            document.getElementById('new-password-group').classList.add('hidden');
+            document.getElementById('new-password').removeAttribute('required');
+            document.getElementById('confirm-password-group').classList.add('hidden');
+            document.getElementById('confirm-password').removeAttribute('required');
+            hideMessage();
+        }
+
+        // 切换到注册模式
+        function switchToRegister() {
+            currentMode = 'register';
+            clearActiveTab();
+            document.getElementById('tab-register').classList.add('active');
+            document.getElementById('tab-login').textContent = window.i18n.t('auth.login');
+            document.getElementById('tab-register').textContent = window.i18n.t('auth.register');
+            document.getElementById('tab-changepwd').textContent = window.i18n.t('auth.changePassword');
+            document.getElementById('form-title').textContent = window.i18n.t('login.createAccount');
+            document.getElementById('form-subtitle').textContent = window.i18n.t('login.createAccountSubtitle');
+            document.getElementById('submit-btn').textContent = window.i18n.t('auth.register');
+            document.getElementById('password-label').textContent = window.i18n.t('auth.passwordLabel');
+            document.getElementById('password').placeholder = window.i18n.t('login.passwordPlaceholder');
+            document.getElementById('new-password-group').classList.add('hidden');
+            document.getElementById('new-password').removeAttribute('required');
+            document.getElementById('confirm-password-group').classList.add('hidden');
+            document.getElementById('confirm-password').removeAttribute('required');
+            hideMessage();
+        }
+
+        // 切换到修改密码模式
+        function switchToChangePassword() {
+            currentMode = 'changePassword';
+            clearActiveTab();
+            document.getElementById('tab-changepwd').classList.add('active');
+            document.getElementById('tab-login').textContent = window.i18n.t('auth.login');
+            document.getElementById('tab-register').textContent = window.i18n.t('auth.register');
+            document.getElementById('tab-changepwd').textContent = window.i18n.t('auth.changePassword');
+            document.getElementById('form-title').textContent = window.i18n.t('auth.changePassword');
+            document.getElementById('form-subtitle').textContent = window.i18n.t('auth.changePasswordSubtitle');
+            document.getElementById('submit-btn').textContent = window.i18n.t('auth.changePassword');
+            document.getElementById('password-label').textContent = window.i18n.t('auth.oldPassword');
+            document.getElementById('password').placeholder = window.i18n.t('auth.oldPasswordPlaceholder');
+            document.getElementById('new-password-group').classList.remove('hidden');
+            document.getElementById('new-password').setAttribute('required', 'required');
+            document.getElementById('new-password-label').textContent = window.i18n.t('auth.newPassword');
+            document.getElementById('new-password').placeholder = window.i18n.t('auth.newPasswordPlaceholder');
+            document.getElementById('confirm-password-group').classList.remove('hidden');
+            document.getElementById('confirm-password').setAttribute('required', 'required');
+            document.getElementById('confirm-password-label').textContent = window.i18n.t('auth.confirmPassword');
+            document.getElementById('confirm-password').placeholder = window.i18n.t('auth.confirmPasswordPlaceholder');
+            hideMessage();
+        }
+
+        // 显示消息
+        function showMessage(message, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = message;
+            messageDiv.className = 'message ' + type;
+        }
+
+        // 隐藏消息
+        function hideMessage() {
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = 'message';
+        }
+
+        // 处理表单提交
+        async function handleSubmit(event) {
+            event.preventDefault();
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            // 验证邮箱格式
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!email || !emailRegex.test(email)) {
+                showMessage(window.i18n.t('auth.msg.invalidEmail'), 'error');
+                return;
+            }
+
+            if (!password) {
+                showMessage(window.i18n.t('auth.msg.enterPassword'), 'error');
+                return;
+            }
+
+            if (password.length < 6) {
+                showMessage(window.i18n.t('auth.msg.passwordMin6'), 'error');
+                return;
+            }
+
+            // 修改密码模式：验证新密码
+            if (currentMode === 'changePassword') {
+                const newPassword = document.getElementById('new-password').value;
+                const confirmPassword = document.getElementById('confirm-password').value;
+                if (!newPassword || newPassword.length < 6) {
+                    showMessage(window.i18n.t('auth.msg.newPasswordMin6'), 'error');
+                    return;
+                }
+                if (newPassword !== confirmPassword) {
+                    showMessage(window.i18n.t('auth.msg.passwordMismatch'), 'error');
+                    return;
+                }
+            }
+
+            hideMessage();
+            document.getElementById('submit-btn').disabled = true;
+            const submitLabels = {
+                login: window.i18n.t('auth.msg.loggingIn'),
+                register: window.i18n.t('auth.msg.registering'),
+                changePassword: window.i18n.t('auth.msg.changingPassword'),
+            };
+            document.getElementById('submit-btn').textContent = submitLabels[currentMode] || '...';
+
+            try {
+                let endpoint, method, body;
+
+                if (currentMode === 'changePassword') {
+                    endpoint = '/auth/change-password';
+                    method = 'PUT';
+                    body = JSON.stringify({
+                        email: email,
+                        old_password: password,
+                        new_password: document.getElementById('new-password').value,
+                    });
+                } else {
+                    endpoint = currentMode === 'login' ? '/auth/login' : '/auth/register';
+                    method = 'POST';
+                    body = JSON.stringify({ email: email, password: password });
+                }
+
+                const response = await fetch(BASE_URL + endpoint, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: body,
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    let errorMsg;
+                    if (currentMode === 'changePassword') {
+                        errorMsg = window.i18n.t('auth.msg.changePasswordFailed');
+                    } else {
+                        errorMsg = currentMode === 'login' ? window.i18n.t('auth.msg.loginFailed') : window.i18n.t('auth.msg.registerFailed');
+                    }
+                    if (result.detail) {
+                        if (Array.isArray(result.detail)) {
+                            errorMsg = result.detail.map(d => d.msg || d).join(', ');
+                        } else if (typeof result.detail === 'string') {
+                            errorMsg = result.detail;
+                        }
+                    }
+                    throw new Error(errorMsg);
+                }
+
+                if (currentMode === 'changePassword') {
+                    showMessage(window.i18n.t('auth.msg.changePasswordSuccess'), 'success');
+                    document.getElementById('password').value = '';
+                    document.getElementById('new-password').value = '';
+                    document.getElementById('confirm-password').value = '';
+                    setTimeout(() => switchToLogin(), 1500);
+                } else if (currentMode === 'register') {
+                    showMessage(window.i18n.t('auth.msg.registerSuccessLogin'), 'success');
+                    switchToLogin();
+                    document.getElementById('password').value = '';
+                } else {
+                    // 登录成功，保存令牌并跳转到主页面
+                    localStorage.setItem('auth_token', result.access_token);
+                    localStorage.setItem('auth_user', result.user_id);
+
+                    showMessage(window.i18n.t('auth.msg.loginSuccessRedirect'), 'success');
+                    setTimeout(() => {
+                        window.location.href = 'index.html';
+                    }, 500);
+                }
+
+            } catch (error) {
+                showMessage(error.message, 'error');
+            } finally {
+                document.getElementById('submit-btn').disabled = false;
+                const btnLabels = {
+                    login: window.i18n.t('auth.login'),
+                    register: window.i18n.t('auth.register'),
+                    changePassword: window.i18n.t('auth.changePassword'),
+                };
+                document.getElementById('submit-btn').textContent = btnLabels[currentMode] || '';
+            }
+        }
+
+        function updatePageText() {
+            const t = window.i18n.t;
+            document.title = t('app.titleLogin');
+            document.getElementById('header-title').textContent = t('app.title');
+            document.getElementById('back-home-link').textContent = t('login.backHome');
+            document.getElementById('email-label').textContent = t('auth.email');
+            document.getElementById('email').placeholder = t('login.emailPlaceholder');
+            document.getElementById('password-label').textContent = t('auth.passwordLabel');
+            document.getElementById('password').placeholder = t('login.passwordPlaceholder');
+
+            // Update based on current mode
+            if (currentMode === 'login') {
+                switchToLogin();
+            } else if (currentMode === 'register') {
+                switchToRegister();
+            } else {
+                switchToChangePassword();
+            }
+
+            // Update lang button active states
+            const lang = window.i18n.getStoredLang();
+            document.querySelectorAll('.lang-toggle-btn').forEach(btn => {
+                btn.style.background = 'transparent';
+                btn.style.color = '#64748b';
+                btn.style.boxShadow = 'none';
+            });
+            const activeIdx = lang === 'zh-CN' ? 0 : 1;
+            const btns = document.querySelectorAll('.lang-toggle-btn');
+            if (btns[activeIdx]) {
+                btns[activeIdx].style.background = '#fff';
+                btns[activeIdx].style.color = '#667eea';
+                btns[activeIdx].style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
+            }
+        }
+
+        function switchPageLang(lang) {
+            window.i18n.setLang(lang);
+            updatePageText();
+        }
+
+        // 页面加载时检查登录状态
+        window.onload = function() {
+            updatePageText();
+            const token = localStorage.getItem('auth_token');
+            const user = localStorage.getItem('auth_user');
+
+            if (token && user) {
+                // 已登录，直接跳转到主页面
+                window.location.href = 'index.html';
+            }
+        };
+    </script>
+</body>
+</html>

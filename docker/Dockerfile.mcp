@@ -1,0 +1,25 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# 系统依赖
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends gcc default-libmysqlclient-dev pkg-config && \
+    rm -rf /var/lib/apt/lists/*
+
+# 先复制依赖文件，利用 Docker 缓存
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 复制应用代码
+COPY remote.py .
+COPY connection_config.py .
+COPY async_mysql.py .
+COPY user_tool.py .
+COPY tool_parser.py .
+COPY config.yaml .
+COPY models/ ./models/
+
+EXPOSE 8009
+
+CMD ["uvicorn", "remote:app", "--host", "0.0.0.0", "--port", "8009", "--workers", "1"]
